@@ -94,3 +94,42 @@ for campo, etiqueta in [
 ]:
     opciones = sorted(vista[campo].dropna().unique())
     seleccion = st.sidebar.multiselect(
+        etiqueta, opciones, format_func=meses.get if campo == "Mes" else str
+    )
+    if seleccion:
+        vista = vista[vista[campo].isin(seleccion)]
+
+if vista.empty:
+    st.info("No hay registros para la selección.")
+    st.stop()
+
+st.metric("Gasto total en CLP", f"${vista[monto].sum():,.0f}".replace(",", "."))
+
+mensual = vista.groupby(["Año", "Mes"], as_index=False)[monto].sum()
+mensual["Mes"] = mensual["Mes"].map(meses)
+mensual["Año"] = mensual["Año"].astype(str)
+
+st.plotly_chart(px.bar(
+    mensual, x="Mes", y=monto, color="Año", barmode="group",
+    category_orders={"Mes": list(meses.values())},
+    title="Gasto mensual por año"
+))
+
+for espacio, campo, titulo in zip(
+    st.columns(2), ["Cuenta", "CECO"],
+    ["10 cuentas con mayor gasto", "10 centros de costo con mayor gasto"]
+):
+    ranking = (
+        vista.groupby(campo, as_index=False)[monto].sum()
+        .nlargest(10, monto).sort_values(monto)
+    )
+    espacio.plotly_chart(px.bar(
+        ranking, x=monto, y=campo, orientation="h", title=titulo
+    ))
+
+st.subheader("Detalle por cuenta contable y centro de costo")
+detalle = (
+    vista.groupby(["Cuenta", "CECO"], as_index=False, dropna=False)[monto]
+    .sum().sort_values(monto, ascending=False)
+)
+st.dataframe(detalle, hide_index=True)
