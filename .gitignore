@@ -1,0 +1,9 @@
+data/
+*.xlsx
+*.xls
+*.csv
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.env
+.streamlit/secrets.toml
